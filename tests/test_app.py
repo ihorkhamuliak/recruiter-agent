@@ -125,3 +125,28 @@ def test_security_headers_and_login_page(client, stub):
     r = client.get("/")
     assert "Hasło dostępu" in r.text
     assert "script-src 'self'" in r.headers["content-security-policy"]
+
+
+# --- added after re-reading the task (03.12): access ends, limits per IP, documented auth ----------
+def test_access_expires(client, stub, monkeypatch):
+    from datetime import date
+    assert client.post("/login", json={"password": "test-password-123456"}).status_code == 204
+    monkeypatch.setattr(main.access, "until", date(2020, 1, 1))
+    assert ask(client).status_code == 401
+    assert ask(client, headers={}).status_code == 401
+    assert client.post("/login", json={"password": "test-password-123456"}).status_code == 401
+    no_key = rpc(client, "tools/list", {})
+    assert no_key.status_code == 401
+
+
+def test_rate_limit_is_per_ip_not_shared(client, stub):
+    ask(client)
+    rpc(client, "tools/call", {"name": "ask_about_ihor", "arguments": {"question": "Czy zna n8n?"}})
+    callers = set(main.limiter.hits)
+    assert "api:testclient" in callers and "mcp:testclient" in callers
+
+
+def test_openapi_documents_bearer_auth(client):
+    spec = client.get("/openapi.json").json()
+    assert any(s.get("scheme") == "bearer" for s in spec["components"]["securitySchemes"].values())
+    assert spec["paths"]["/api/chat"]["post"]["security"]
