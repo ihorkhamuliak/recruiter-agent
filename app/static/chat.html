@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ihor Khamuliak - asystent rekrutacyjny</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="box chat">
+  <header>
+    <h1>Ihor Khamuliak</h1>
+    <button id="logout" class="link">Wyloguj</button>
+  </header>
+  <p class="sub">Asystent odpowiada tylko na podstawie profilu Ihora. Czego nie wie, tego nie zgaduje. PL / EN / UA.</p>
+  <div id="log" aria-live="polite"></div>
+  <form id="ask">
+    <textarea id="question" rows="2" maxlength="1500" required placeholder="Np. Jakie ma doświadczenie z n8n? Jakie są jego ograniczenia?"></textarea>
+    <button type="submit">Zapytaj</button>
+  </form>
+</main>
+<script src="/static/chat.js"></script>
+</body>
+</html>

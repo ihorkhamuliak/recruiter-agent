@@ -1,0 +1,8 @@
+.venv
+.git
+.env
+anthropic_key
+data
+tests
+__pycache__
+.pytest_cache

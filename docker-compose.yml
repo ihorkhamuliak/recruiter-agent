@@ -1,0 +1,25 @@
+services:
+  mkm-agent:
+    build: .
+    container_name: mkm-agent
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SPEND_FILE: /data/spend.json
+      ANTHROPIC_KEY_FILE: /run/secrets/anthropic_key
+    volumes:
+      - ./data:/data
+      - ./anthropic_key:/run/secrets/anthropic_key:ro
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [mkm_agent]
+    # no published ports: only Caddy reaches it (docker network connect mkm_agent n8n-caddy-1)
+
+networks:
+  mkm_agent:
+    name: mkm_agent
