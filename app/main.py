@@ -1,12 +1,14 @@
 """HTTP surface: web chat (password -> cookie), REST (Bearer), MCP (Bearer). No admin endpoints exist."""
 import contextlib
+import contextvars
 import logging
 import os
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.security import HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
@@ -22,10 +24,12 @@ STATIC = Path(__file__).resolve().parent / "static"
 HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",") if h.strip()]
 
 access = Access()
-limiter = RateLimit(per_minute=15, per_day=150, global_per_day=600)
+limiter = RateLimit(per_minute=15, per_day=150, global_per_day=2000)
 login_limiter = RateLimit(per_minute=5, per_day=50, global_per_day=500)
 budget = Budget(os.environ.get("SPEND_FILE", "spend.json"))
 call_model = None  # tests replace this with a stub
+CLIENT_IP = contextvars.ContextVar("client_ip", default="?")  # set per request in gate()
+bearer = HTTPBearer(auto_error=False)  # documents the scheme in OpenAPI; checked in _caller
 
 
 class Turn(BaseModel):
@@ -79,7 +83,7 @@ def ask_about_ihor(question: str) -> str:
     if not 1 <= len(question) <= 1500:
         return "Question must be 1-1500 characters."
     try:
-        return answer(question, [], "mcp")
+        return answer(question, [], "mcp:" + CLIENT_IP.get())
     except HTTPException as e:
         return e.detail
 
@@ -113,11 +117,12 @@ SECURITY_HEADERS = {
 @app.middleware("http")
 async def gate(request: Request, call_next):
     path = request.url.path
+    CLIENT_IP.set(request.client.host if request.client else "?")
     if path == "/mcp" or path.startswith("/mcp/"):
         if not access.check_bearer(request.headers.get("authorization", "")):
             return JSONResponse({"detail": "Missing or invalid API key"}, status_code=401,
                                 headers={"WWW-Authenticate": "Bearer"})
-        if not limiter.allow("mcp-http"):
+        if not limiter.allow("mcp-http:" + CLIENT_IP.get()):
             return JSONResponse({"detail": "Too many requests"}, status_code=429)
     response = await call_next(request)
     if not path.startswith(("/docs", "/redoc")):  # Swagger UI loads its own CDN assets
@@ -126,17 +131,17 @@ async def gate(request: Request, call_next):
 
 
 def _caller(request: Request):
-    """Bearer -> 'api'; valid cookie -> 'web:<ip>'; otherwise 401.
+    """Bearer -> 'api:<ip>'; valid cookie -> 'web:<ip>'; otherwise 401. Per IP, so one flood does not lock others out.
     CSRF: cookie is SameSite=Strict and FastAPI parses only application/json bodies (test_web_login_cookie_flow)."""
     if access.check_bearer(request.headers.get("authorization", "")):
-        return "api"
+        return "api:" + CLIENT_IP.get()
     if access.check_cookie(request.cookies.get(Access.COOKIE)):
-        return "web:" + (request.client.host if request.client else "?")
+        return "web:" + CLIENT_IP.get()
     raise HTTPException(401, "Missing or invalid credentials", headers={"WWW-Authenticate": "Bearer"})
 
 
 @app.post("/api/chat", response_model=ChatOut, summary="Ask one question (optionally with previous turns)")
-def chat(body: ChatIn, request: Request):
+def chat(body: ChatIn, request: Request, _auth=Depends(bearer)):
     return ChatOut(answer=answer(body.question, body.history, _caller(request)))
 
 

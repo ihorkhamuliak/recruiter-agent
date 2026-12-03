@@ -7,7 +7,7 @@ Odpowiada tylko na podstawie [`knowledge/profile.md`](knowledge/profile.md). Cze
 - REST API: `POST /api/chat`, dokumentacja OpenAPI: `/docs`, `/openapi.json` (klucz API)
 - MCP (streamable HTTP, bezstanowy, JSON): `/mcp`, narzędzie `ask_about_ihor` (ten sam klucz API)
 
-Hasło i klucz API są w mailu z odpowiedzią na zadanie.
+Hasło i klucz API przekazuję osobno (link jednorazowy). Dostęp działa do 31.12.2026.
 
 ## REST
 

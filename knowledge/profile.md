@@ -65,7 +65,7 @@ przed instalacją nowej wersji.
 
 ## Warunki
 
-- Start: od zaraz. Pełny wymiar godzin. Praca zdalna z Poznania.
+- Start: od zaraz. Pełny wymiar godzin. Praca zdalna z Poznania; wyjazdy na spotkania u klientów: tak.
 - Forma: **JDG nie ma**. Jako student przed 26. rokiem życia proponuje umowę zlecenie: bez ZUS, więc koszt dla firmy
   taki sam jak przy B2B, a formalności mniej.
 - Wynagrodzenie: widełki z ogłoszenia są dla niego akceptowalne, konkretną kwotę poda w rozmowie.

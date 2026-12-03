@@ -18,7 +18,8 @@ def _secret(name):
 
 
 class Access:
-    """Web: password -> signed cookie. Agents: Bearer API key. Constant-time comparisons."""
+    """Web: password -> signed cookie. Agents: Bearer API key. Constant-time comparisons.
+    Everything stops working after ACCESS_UNTIL (access only for the evaluation period)."""
     COOKIE = "session"
     TTL = 14 * 24 * 3600
 
@@ -26,13 +27,17 @@ class Access:
         self.password = _secret("WEB_PASSWORD")
         self.api_key = _secret("API_KEY")
         self.signing = _secret("SESSION_SECRET").encode()
+        self.until = date.fromisoformat(os.environ.get("ACCESS_UNTIL", "2026-12-31"))
+
+    def active(self):
+        return date.today() <= self.until
 
     def check_password(self, given):
-        return hmac.compare_digest(given.encode(), self.password.encode())
+        return self.active() and hmac.compare_digest(given.encode(), self.password.encode())
 
     def check_bearer(self, header):
         token = header[7:] if header.startswith("Bearer ") else ""
-        return bool(token) and hmac.compare_digest(token.encode(), self.api_key.encode())
+        return self.active() and bool(token) and hmac.compare_digest(token.encode(), self.api_key.encode())
 
     def issue_cookie(self):
         expires = str(int(time.time()) + self.TTL)
@@ -41,7 +46,8 @@ class Access:
     def check_cookie(self, value):
         expires, _, sig = (value or "").partition(".")
         good = hmac.new(self.signing, expires.encode(), hashlib.sha256).hexdigest()
-        return expires.isdigit() and hmac.compare_digest(sig, good) and int(expires) > time.time()
+        return (self.active() and expires.isdigit() and hmac.compare_digest(sig, good)
+                and int(expires) > time.time())
 
 
 class RateLimit:
